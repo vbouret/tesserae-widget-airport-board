@@ -1,0 +1,195 @@
+{
+  "tesserae_compat": "1.x",
+  "name": "Travel, Airport Board",
+  "version": "0.1.0",
+  "kind": "widget",
+  "locales": [
+    "en",
+    "fr"
+  ],
+  "description": "Current departures and arrivals for an airport, like the boards in the terminal: scheduled and actual times side by side (STD / ATD, STA / ATA), flight and destination or origin. YUL (Montréal–Trudeau) reads admtl.com's own flight board (no key).",
+  "icon": "ph-airplane-takeoff",
+  "category": "transport",
+  "supports": {
+    "sizes": [
+      "sm",
+      "md",
+      "lg"
+    ]
+  },
+  "cell_options": [
+    {
+      "name": "airport",
+      "type": "select",
+      "label": "Airport",
+      "default": "YUL",
+      "choices_from": "airports"
+    },
+    {
+      "name": "max_rows",
+      "type": "number",
+      "label": "Flights per board",
+      "default": 8,
+      "help": "Rows that don't fit the cell are dropped."
+    },
+    {
+      "name": "time_format",
+      "type": "select",
+      "label": "Clock",
+      "default": "24h",
+      "choices": [
+        {
+          "value": "24h",
+          "label": "24-hour"
+        },
+        {
+          "value": "12h",
+          "label": "12-hour"
+        }
+      ]
+    },
+    {
+      "name": "language",
+      "type": "select",
+      "label": "Airport names",
+      "default": "en",
+      "choices": [
+        {
+          "value": "en",
+          "label": "English"
+        },
+        {
+          "value": "fr",
+          "label": "Français"
+        }
+      ]
+    },
+    {
+      "name": "recent_minutes",
+      "type": "number",
+      "label": "Keep departed / landed (min)",
+      "default": 15,
+      "advanced": true,
+      "help": "How long a flight stays on the board after it leaves or lands."
+    }
+  ],
+  "render": {
+    "dither": "none",
+    "needs_network": true
+  },
+  "requires": [
+    "network:www.admtl.com"
+  ],
+  "data_schema": {
+    "color": "#1D4ED8",
+    "fields": [
+      {
+        "name": "departures",
+        "type": "arr",
+        "label": "Departures"
+      },
+      {
+        "name": "arrivals",
+        "type": "arr",
+        "label": "Arrivals"
+      }
+    ],
+    "sample": {
+      "airport": {
+        "code": "YUL",
+        "name": "Montréal–Trudeau"
+      },
+      "updated": "20:05",
+      "stale": false,
+      "time_format": "24h",
+      "departures": [
+        {
+          "flight": "AC870",
+          "airline": "Air Canada",
+          "code": "CDG",
+          "city": "Paris",
+          "sched": "20:15",
+          "time": "20:40",
+          "changed": true,
+          "status": "delayed",
+          "status_raw": "Delayed",
+          "codeshares": 2,
+          "actual": false,
+          "delay_min": 25
+        },
+        {
+          "flight": "TS260",
+          "airline": "Air Transat",
+          "code": "BCN",
+          "city": "Barcelona",
+          "sched": "20:30",
+          "time": "20:30",
+          "changed": false,
+          "status": "scheduled",
+          "status_raw": "On time",
+          "codeshares": 0,
+          "actual": false,
+          "delay_min": 0
+        },
+        {
+          "flight": "AC427",
+          "airline": "Air Canada",
+          "code": "YYZ",
+          "city": "Toronto Pearson",
+          "sched": "20:00",
+          "time": "19:58",
+          "changed": true,
+          "status": "departed",
+          "status_raw": "Departed",
+          "codeshares": 0,
+          "actual": true,
+          "delay_min": -2
+        }
+      ],
+      "arrivals": [
+        {
+          "flight": "UA3602",
+          "airline": "United",
+          "code": "IAD",
+          "city": "Washington Dulles",
+          "sched": "19:48",
+          "time": "22:17",
+          "changed": true,
+          "status": "delayed",
+          "status_raw": "Delayed",
+          "codeshares": 3,
+          "actual": false,
+          "delay_min": 149
+        },
+        {
+          "flight": "AC8611",
+          "airline": "Air Canada",
+          "code": "BOS",
+          "city": "Boston",
+          "sched": "20:00",
+          "time": "19:54",
+          "changed": true,
+          "status": "arrived",
+          "status_raw": "Arrived",
+          "codeshares": 0,
+          "actual": true,
+          "delay_min": -6
+        },
+        {
+          "flight": "AC1157",
+          "airline": "Air Canada",
+          "code": "YQB",
+          "city": "Quebec City",
+          "sched": "20:30",
+          "time": "20:30",
+          "changed": false,
+          "status": "cancelled",
+          "status_raw": "Cancelled",
+          "codeshares": 0,
+          "actual": false,
+          "delay_min": 0
+        }
+      ]
+    }
+  }
+}

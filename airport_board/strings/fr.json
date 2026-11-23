@@ -1,0 +1,19 @@
+{
+  "departures": "Départs",
+  "arrivals": "Arrivées",
+  "updated": "Mis à jour",
+  "stale": "Périmé",
+  "no_departures": "Aucun départ pour le moment.",
+  "no_arrivals": "Aucune arrivée pour le moment.",
+  "airport_board": "Tableau des vols",
+  "col_std": "Prévu",
+  "col_atd": "Réel",
+  "col_sta": "Prévu",
+  "col_ata": "Réel",
+  "col_flight": "Vol",
+  "col_to": "Vers",
+  "col_from": "De",
+  "status_cancelled_short": "ANN",
+  "status_diverted_short": "DÉR",
+  "tomorrow_abbr": "+1"
+}

@@ -1,0 +1,19 @@
+{
+  "departures": "Departures",
+  "arrivals": "Arrivals",
+  "updated": "Updated",
+  "stale": "Stale",
+  "no_departures": "No departures right now.",
+  "no_arrivals": "No arrivals right now.",
+  "airport_board": "Airport Board",
+  "col_std": "STD",
+  "col_atd": "ATD",
+  "col_sta": "STA",
+  "col_ata": "ATA",
+  "col_flight": "Flight",
+  "col_to": "To",
+  "col_from": "From",
+  "status_cancelled_short": "CNX",
+  "status_diverted_short": "DIV",
+  "tomorrow_abbr": "+1"
+}

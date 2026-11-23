@@ -1,0 +1,11 @@
+tesserae/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.zip
+.env
+.env.*
+*.pem
+*.key
