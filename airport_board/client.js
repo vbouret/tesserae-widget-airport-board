@@ -1,16 +1,15 @@
 // airport_board, Spectra list archetype styled as a terminal FIDS board.
 //
 // Two boards in one cell, departures and arrivals, stacked in a normal
-// cell and side by side in a wide one. Each row puts the scheduled and
-// actual times side by side (STD | ATD, or STA | ATA), then the flight
+// cell and side by side in a wide one. Each row puts the
+// best-known time, then the flight
 // and the destination / origin (IATA code + city).
 //
-// The actual-time cell:
-//   * actual block time known -> that time, bold; positive accent when
-//     within 15 min of schedule, warning accent when later;
-//   * not moved yet, estimate differs -> "~HH:MM" in the warning
-//     (late) or live (early) accent;
-//   * not moved yet, on schedule -> a muted dash;
+// The time cell (one column, the best known time: actual, else estimate,
+// else schedule):
+//   * on schedule -> plain time;
+//   * later than scheduled -> light warning background;
+//   * earlier than scheduled -> light live background;
 //   * cancelled / diverted -> a short alert label.
 // server.py already formats times in the airport's local zone and trims
 // the list to the current window; here we only lay out, and drop rows
@@ -22,39 +21,30 @@ function escapeHtml(s) {
   }[c]));
 }
 
-const LATE_MIN = 15;
-
-function actualCell(f, t) {
+function timeCell(f, t) {
+  const nextDay = f.next_day
+    ? `<sup class="ab-nextday">${escapeHtml(t("tomorrow_abbr", "+1"))}</sup>` : "";
   if (f.status === "cancelled" || f.status === "diverted") {
     const label = f.status === "cancelled"
       ? t("status_cancelled_short", "CNX")
       : t("status_diverted_short", "DIV");
     return `<span class="ab-alert" style="background:var(--accent-1)">${escapeHtml(label)}</span>`;
   }
-  const late = Number(f.delay_min) > LATE_MIN;
-  if (f.actual) {
-    const color = late ? "var(--accent-2)" : "var(--accent-3)";
-    return `<span class="ab-actual" style="color:${color}">${escapeHtml(f.time)}</span>`;
-  }
-  if (f.changed) {
-    const color = Number(f.delay_min) > 0 ? "var(--accent-2)" : "var(--accent-4)";
-    return `<span class="ab-est" style="color:${color}">~${escapeHtml(f.time)}</span>`;
-  }
-  return `<span class="ab-none">\u2013</span>`;
+  const delay = f.changed ? Number(f.delay_min) : 0;
+  const cls = delay > 0 ? "is-late" : delay < 0 ? "is-early" : "";
+  return `<span class="ab-timebox ${cls}">${escapeHtml(f.time)}${nextDay}</span>`;
 }
 
-function rowsHtml(flights, t) {
+function rowsHtml(flights, t, withType) {
   return flights.map((f, i) => {
     const cancelled = f.status === "cancelled";
-    const nextDay = f.next_day
-      ? `<sup class="ab-nextday">${escapeHtml(t("tomorrow_abbr", "+1"))}</sup>` : "";
     const cs = Number(f.codeshares) > 0
       ? `<small class="ab-cs">+${Number(f.codeshares)}</small>` : "";
     return `
       <div class="ab-row ${i % 2 ? "is-zebra" : ""} ${cancelled ? "is-cancelled" : ""}">
-        <span class="ab-time">${escapeHtml(f.sched)}${nextDay}</span>
-        <span class="ab-time2">${actualCell(f, t)}</span>
+        <span class="ab-time">${timeCell(f, t)}</span>
         <span class="ab-flight">${escapeHtml(f.flight || "-")}${cs}</span>
+        ${withType ? `<span class="ab-type ${f.aircraft_est ? "is-est" : ""}">${f.aircraft ? `${f.aircraft_est ? "~" : ""}${escapeHtml(f.aircraft)}` : "·"}</span>` : ""}
         <span class="ab-place">
           <span class="ab-code">${escapeHtml(f.code)}</span>
           <span class="ab-city">${escapeHtml(f.city)}</span>
@@ -63,25 +53,25 @@ function rowsHtml(flights, t) {
   }).join("");
 }
 
-function columnHead(kind, t) {
+function columnHead(kind, t, withType) {
   const dep = kind === "departures";
   const cols = [
-    dep ? t("col_std", "STD") : t("col_sta", "STA"),
-    dep ? t("col_atd", "ATD") : t("col_ata", "ATA"),
+    t("col_time", "Time"),
     t("col_flight", "Flight"),
+    ...(withType ? [t("col_type", "Type")] : []),
     dep ? t("col_to", "To") : t("col_from", "From"),
   ];
   return `<div class="ab-row ab-colhead u-label">${cols.map((c) => `<span>${escapeHtml(c)}</span>`).join("")}</div>`;
 }
 
-function boardHtml(kind, flights, t) {
+function boardHtml(kind, flights, t, withType) {
   const icon = kind === "departures" ? "ph-airplane-takeoff" : "ph-airplane-landing";
   const title = kind === "departures" ? t("departures", "Departures") : t("arrivals", "Arrivals");
   const empty = kind === "departures"
     ? t("no_departures", "No departures right now.")
     : t("no_arrivals", "No arrivals right now.");
   const body = flights.length
-    ? `<div class="list-body ab-list">${columnHead(kind, t)}${rowsHtml(flights, t)}</div>`
+    ? `<div class="list-body ab-list ${withType ? "has-type" : ""}">${columnHead(kind, t, withType)}${rowsHtml(flights, t, withType)}</div>`
     : `<p class="u-muted ab-empty">${escapeHtml(empty)}</p>`;
   return `
     <section class="ab-board" data-board="${kind}">
@@ -131,12 +121,15 @@ const STYLE = `
     min-height: 0;
     overflow: hidden;
     display: grid;
-    grid-template-columns: auto auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr);
     align-content: start;
     column-gap: var(--space-3);
     row-gap: 0;
     font-size: .8em;
   }
+  .ab-list.has-type { grid-template-columns: auto auto auto minmax(0, 1fr); }
+  .ab-type { color: var(--text-muted); font-weight: var(--fw-semi); }
+  .ab-type.is-est { font-style: italic; }
   .ab-row {
     display: grid;
     grid-column: 1 / -1;
@@ -178,10 +171,14 @@ const STYLE = `
     padding-bottom: .15em;
     font-size: .7em;
   }
-  .ab-time2 { font-weight: var(--fw-bold); }
-  .ab-actual { font-weight: var(--fw-black); }
-  .ab-est { font-weight: var(--fw-bold); }
-  .ab-none { color: var(--text-muted); }
+  .ab-timebox {
+    display: inline-block;
+    padding: .05em .45em;
+    margin-left: -.45em;
+    border-radius: var(--radius-0);
+  }
+  .ab-timebox.is-late { background: color-mix(in srgb, var(--accent-2) 25%, transparent); }
+  .ab-timebox.is-early { background: color-mix(in srgb, var(--accent-4) 25%, transparent); }
   .ab-alert {
     display: inline-block;
     padding: .05em .45em;
@@ -204,6 +201,9 @@ const STYLE = `
   }
   @container board (max-width: 340px) {
     .ab-list { column-gap: var(--space-2); }
+    .ab-list.has-type { grid-template-columns: auto auto minmax(0, 1fr); }
+    .ab-type, .ab-list.has-type .ab-colhead span:nth-child(3) { display: none; }
+    .ab-list.has-type .ab-colhead { grid-template-columns: subgrid; }
   }
   @container (max-width: 460px) {
     .ab-airport-name { display: none; }
@@ -265,6 +265,12 @@ export default async function render(shadow, ctx) {
     ? `${data.stale ? `<span class="ab-stale">${escapeHtml(t("stale", "Stale"))}</span> ` : ""}${escapeHtml(t("updated", "Updated"))} ${escapeHtml(data.updated)}`
     : "";
 
+  // Both boards get the Type column when an OpenSky client is configured
+  // (server sends `opensky`) or any row already carries a type; otherwise
+  // the original three-column layout stays.
+  const withType = Boolean(data.opensky)
+    || [...departures, ...arrivals].some((f) => f.aircraft);
+
   shadow.innerHTML = `
     ${css}
     <style>${STYLE}</style>
@@ -275,8 +281,8 @@ export default async function render(shadow, ctx) {
         ${meta ? `<span class="w-title-meta">${meta}</span>` : ""}
       </div>
       <div class="w-body ab-boards">
-        ${boardHtml("departures", departures, t)}
-        ${boardHtml("arrivals", arrivals, t)}
+        ${boardHtml("departures", departures, t, withType)}
+        ${boardHtml("arrivals", arrivals, t, withType)}
       </div>
     </div>`;
 

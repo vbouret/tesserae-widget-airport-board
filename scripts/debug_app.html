@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>airport_board debug</title>
+<link rel="stylesheet" href="/static/icons/phosphor/bold/style.css">
+<link rel="stylesheet" href="/static/style/spectra-tokens.css">
+<link rel="stylesheet" href="/static/style/spectra-styles.css">
+<style>
+  body { margin:0; font:13px/1.4 system-ui,sans-serif; display:flex; height:100vh; background:#ddd; color:#222; }
+  aside { width:320px; padding:12px; overflow:auto; background:#fff; box-sizing:border-box; flex:none; }
+  main { flex:1; overflow:auto; padding:16px; }
+  fieldset { margin:0 0 10px; border:1px solid #ccc; border-radius:4px; }
+  legend { font-weight:600; }
+  label { display:block; margin:4px 0; }
+  input, select, textarea { width:100%; box-sizing:border-box; font:inherit; }
+  input[type=radio], input[type=checkbox] { width:auto; }
+  textarea { font:12px monospace; height:140px; }
+  .row { display:flex; gap:6px; } .row > * { flex:1; }
+  button { font:inherit; padding:4px 10px; }
+  #cell { position:relative; overflow:hidden; background:var(--bg); color:var(--text-primary); box-shadow:0 0 0 1px #888; }
+  /* same as Tesserae's compose.html .cell-content */
+  #content { position:absolute; top:0; left:0; width:calc(100% / var(--c-zoom, 1)); height:calc(100% / var(--c-zoom, 1));
+             transform:scale(var(--c-zoom, 1)); transform-origin:top left; container-type:size; }
+  #status { margin:8px 0; color:#555; }
+  #status.err { color:#b00; }
+  #raw { background:#fff; padding:8px; font:12px monospace; white-space:pre-wrap; max-height:40vh; overflow:auto; }
+</style></head>
+<body data-theme="light" data-style="standard">
+<aside>
+  <fieldset><legend>Data source</legend>
+    <label><input type="radio" name="src" value="live" checked> Live feed (server.py fetch)</label>
+    <label><input type="radio" name="src" value="sample"> plugin.json sample</label>
+    <label><input type="radio" name="src" value="custom"> Custom JSON</label>
+    <textarea id="custom" placeholder="Paste fetch() output JSON, e.g. with an {&quot;error&quot;: ...}"></textarea>
+    <label><input type="checkbox" id="fresh"> Force fresh (skip 5 min cache)</label>
+    <button id="go">Refresh</button>
+  </fieldset>
+  <fieldset><legend>OpenSky (aircraft Type, optional)</legend>
+    <label>Client ID <input id="os_id" type="text" autocomplete="off"></label>
+    <label>Client secret <input id="os_secret" type="password" autocomplete="off"></label>
+    <label>Daily credit budget <input id="os_budget" type="number" value="2500"></label>
+    <small id="os_info"></small>
+  </fieldset>
+  <fieldset><legend>Widget options</legend><div id="opts"></div></fieldset>
+  <fieldset><legend>Cell</legend>
+    <label>Preset <select id="size"><option value="">custom</option><option value="sm">sm (400×240)</option><option value="md">md (700×420)</option><option value="lg" selected>lg (1200×600)</option></select></label>
+    <div class="row"><label>W <input id="w" type="number" value="1200"></label><label>H <input id="h" type="number" value="600"></label></div>
+    <label>Zoom <span id="zv"></span>
+      <div class="row"><input id="zoom" type="range" min="0.25" max="2" step="0.05" value="1"><button id="zreset" type="button" style="flex:none">1×</button></div></label>
+    <div id="eff" style="color:#555"></div>
+    <label>Theme <select id="theme"></select></label>
+    <label>Locale <select id="locale"></select></label>
+  </fieldset>
+</aside>
+<main>
+  <div id="status"></div>
+  <div id="cell"><div id="content"></div></div>
+  <h4>Data passed to render()</h4>
+  <div id="raw"></div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const SIZES = { sm: [400, 240], md: [700, 420], lg: [1200, 600] };
+// same thresholds as Tesserae's composer.js resolveSize()
+const resolveSize = (w, h) => { const l = Math.max(w, h); return l <= 200 ? "xs" : l <= 400 ? "sm" : l <= 700 ? "md" : "lg"; };
+const meta = await (await fetch("/api/meta")).json();
+let strings = meta.strings;
+
+// options form from plugin.json cell_options
+const optVals = {};
+for (const o of meta.options) {
+  const lab = document.createElement("label");
+  lab.append(o.label + (o.advanced ? " (advanced)" : "") + " ");
+  let el;
+  if (o.type === "select") {
+    el = document.createElement("select");
+    for (const c of (o.choices || meta.airports)) {
+      const op = document.createElement("option");
+      op.value = c.value; op.textContent = c.label; el.append(op);
+    }
+  } else { el = document.createElement("input"); el.type = "number"; }
+  el.value = o.default; el.dataset.name = o.name;
+  el.addEventListener("change", () => (o.name === "language" && ($("locale").value = el.value), run()));
+  lab.append(el); $("opts").append(lab);
+}
+const options = () => Object.fromEntries(
+  [...$("opts").querySelectorAll("[data-name]")].map((e) => [e.dataset.name, e.type === "number" ? Number(e.value) : e.value]));
+
+// themes parsed from the real tokens file
+const css = await (await fetch("/static/style/spectra-tokens.css")).text();
+for (const m of css.matchAll(/^\[data-theme="([^"]+)"\]/gm)) {
+  const op = document.createElement("option"); op.textContent = m[1]; $("theme").append(op);
+}
+for (const l of Object.keys(strings)) { const op = document.createElement("option"); op.textContent = l; $("locale").append(op); }
+
+let n = 0;
+// OpenSky client, kept in this browser only (localStorage), sent to the local debug server.
+for (const [id, key] of [["os_id", "ab_os_id"], ["os_secret", "ab_os_secret"], ["os_budget", "ab_os_budget"]]) {
+  $(id).value = localStorage.getItem(key) ?? $(id).value;
+  $(id).addEventListener("change", () => { localStorage.setItem(key, $(id).value); run(); });
+}
+const openskySettings = () => ({
+  opensky_client_id: $("os_id").value.trim(),
+  opensky_client_secret: $("os_secret").value.trim(),
+  opensky_daily_budget: $("os_budget").value,
+});
+
+async function run() {
+  const my = ++n, status = $("status");
+  status.className = ""; status.textContent = "Loading…";
+  const src = document.querySelector("[name=src]:checked").value;
+  let data;
+  try {
+    if (src === "live") {
+      data = await (await fetch("/api/fetch", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ options: options(), fresh: $("fresh").checked, settings: openskySettings() }) })).json();
+      const o = data.opensky;
+      $("os_info").textContent = o ? `Credits used today: ${o.used}/${o.budget}` + (o.remaining != null ? `, OpenSky reports ${o.remaining} left` : "") : "";
+    } else if (src === "sample") data = structuredClone(meta.sample);
+    else data = JSON.parse($("custom").value || "{}");
+  } catch (e) { status.className = "err"; status.textContent = "Data error: " + e; return; }
+  if (my !== n) return;
+  $("raw").textContent = JSON.stringify(data, null, 2);
+  document.body.dataset.theme = $("theme").value;
+
+  const cell = $("cell"), content = $("content");
+  const zoom = Number($("zoom").value) || 1;
+  const vw = Math.max(1, Math.round($("w").value / zoom)), vh = Math.max(1, Math.round($("h").value / zoom));
+  const size = resolveSize(vw, vh);
+  cell.style.width = $("w").value + "px"; cell.style.height = $("h").value + "px";
+  cell.style.setProperty("--c-zoom", zoom);
+  $("zv").textContent = zoom + "×";
+  $("eff").textContent = `ctx.cell: w=${vw} h=${vh} size=${size}`;
+  // a shadow root can only be attached once: swap in a fresh host each run
+  const fresh = content.cloneNode(false); content.replaceWith(fresh); fresh.id = "content";
+  const shadow = fresh.attachShadow({ mode: "open" });
+  const dict = strings[$("locale").value] || {};
+  const t = (k, fb) => dict[k] ?? fb ?? k;
+  try {
+    const mod = await import("/plugin/client.js?t=" + Date.now());
+    await mod.default(shadow, { data, t, cell: { size, options: options(), w: vw, h: vh } });
+    status.textContent = data.error ? "Rendered the error state." : "Rendered.";
+  } catch (e) { status.className = "err"; status.textContent = "Render error: " + e.stack; }
+}
+$("size").addEventListener("change", () => { if ($("size").value) { [$("w").value, $("h").value] = SIZES[$("size").value]; run(); } });
+$("zreset").addEventListener("click", () => { $("zoom").value = 1; run(); });
+for (const id of ["w", "h", "zoom", "theme", "locale"]) $(id).addEventListener("change", run);
+document.querySelectorAll("[name=src]").forEach((e) => e.addEventListener("change", run));
+$("go").addEventListener("click", run);
+run();
+</script>
+</body></html>

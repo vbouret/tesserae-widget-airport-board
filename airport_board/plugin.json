@@ -7,7 +7,7 @@
     "en",
     "fr"
   ],
-  "description": "Current departures and arrivals for an airport, like the boards in the terminal: scheduled and actual times side by side (STD / ATD, STA / ATA), flight and destination or origin. YUL (Montréal–Trudeau) reads admtl.com's own flight board (no key).",
+  "description": "Current departures and arrivals for an airport, like the boards in the terminal: scheduled and actual times side by side (STD / ATD, STA / ATA), flight and destination or origin. YUL (Montréal–Trudeau) reads admtl.com's own flight board (no key). Optional aircraft type (A320, B738…) from OpenSky ADS-B data when an OpenSky client is configured.",
   "icon": "ph-airplane-takeoff",
   "category": "transport",
   "supports": {
@@ -73,12 +73,45 @@
       "help": "How long a flight stays on the board after it leaves or lands."
     }
   ],
+  "settings": [
+    {
+      "name": "aircraft_type_enabled",
+      "type": "boolean",
+      "label": "Show aircraft type (experimental)",
+      "default": false,
+      "help": "Off by default. Needs the OpenSky client below."
+    },
+    {
+      "name": "opensky_client_id",
+      "type": "string",
+      "label": "OpenSky client ID (aircraft type, optional)",
+      "default": ""
+    },
+    {
+      "name": "opensky_client_secret",
+      "type": "string",
+      "label": "OpenSky client secret",
+      "secret": true,
+      "default": ""
+    },
+    {
+      "name": "opensky_daily_budget",
+      "type": "number",
+      "label": "OpenSky daily credit budget",
+      "default": 2500,
+      "help": "Credits this widget may spend per day (OpenSky allows 4000). A scan costs 3."
+    }
+  ],
   "render": {
     "dither": "none",
     "needs_network": true
   },
   "requires": [
-    "network:www.admtl.com"
+    "network:www.admtl.com",
+    "network:opensky-network.org",
+    "network:auth.opensky-network.org",
+    "network:api.adsbdb.com",
+    "settings:plugin"
   ],
   "data_schema": {
     "color": "#1D4ED8",
@@ -115,7 +148,9 @@
           "status_raw": "Delayed",
           "codeshares": 2,
           "actual": false,
-          "delay_min": 25
+          "delay_min": 25,
+          "aircraft": "B789",
+          "aircraft_est": false
         },
         {
           "flight": "TS260",
@@ -129,7 +164,9 @@
           "status_raw": "On time",
           "codeshares": 0,
           "actual": false,
-          "delay_min": 0
+          "delay_min": 0,
+          "aircraft": "A332",
+          "aircraft_est": true
         },
         {
           "flight": "AC427",
