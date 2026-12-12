@@ -38,12 +38,10 @@ function timeCell(f, t) {
 function rowsHtml(flights, t, withType) {
   return flights.map((f, i) => {
     const cancelled = f.status === "cancelled";
-    const cs = Number(f.codeshares) > 0
-      ? `<small class="ab-cs">+${Number(f.codeshares)}</small>` : "";
     return `
       <div class="ab-row ${i % 2 ? "is-zebra" : ""} ${cancelled ? "is-cancelled" : ""}">
         <span class="ab-time">${timeCell(f, t)}</span>
-        <span class="ab-flight">${escapeHtml(f.flight || "-")}${cs}</span>
+        <span class="ab-flight">${escapeHtml(f.flight || "-")}</span>
         ${withType ? `<span class="ab-type ${f.aircraft_est ? "is-est" : ""}">${f.aircraft ? `${f.aircraft_est ? "~" : ""}${escapeHtml(f.aircraft)}` : "·"}</span>` : ""}
         <span class="ab-place">
           <span class="ab-code">${escapeHtml(f.code)}</span>
@@ -150,12 +148,6 @@ const STYLE = `
     margin-left: .15em;
   }
   .ab-flight { font-weight: var(--fw-semi); color: var(--text-secondary); }
-  .ab-cs {
-    font-size: .7em;
-    font-weight: var(--fw-bold);
-    color: var(--text-muted);
-    margin-left: .3em;
-  }
   .ab-place {
     min-width: 0;
     overflow: hidden;
@@ -195,9 +187,9 @@ const STYLE = `
   .ab-airport-name { color: var(--text-muted); font-weight: var(--fw-semi); margin-left: .35em; }
   .ab-stale { color: var(--accent-2); }
 
-  /* Narrow boards shed the city, then the codeshare count. */
+  /* Narrow boards shed the city. */
   @container board (max-width: 460px) {
-    .ab-city, .ab-cs { display: none; }
+    .ab-city { display: none; }
   }
   @container board (max-width: 340px) {
     .ab-list { column-gap: var(--space-2); }
