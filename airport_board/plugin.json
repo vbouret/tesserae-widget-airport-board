@@ -1,13 +1,13 @@
 {
   "tesserae_compat": "1.x",
   "name": "Travel, Airport Board",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "kind": "widget",
   "locales": [
     "en",
     "fr"
   ],
-  "description": "Current departures and arrivals for an airport, like the boards in the terminal: scheduled and actual times side by side (STD / ATD, STA / ATA), flight and destination or origin. YUL (Montréal–Trudeau) reads admtl.com's own flight board (no key). Optional aircraft type (A320, B738…) from OpenSky ADS-B data when an OpenSky client is configured.",
+  "description": "Current departures and arrivals for an airport, like the boards in the terminal: the best-known time (actual, else estimated, else scheduled), flight and destination or origin. YUL (Montréal–Trudeau) reads admtl.com's own flight board (no key). Optional aircraft type (A320, B738…) from OpenSky ADS-B data when an OpenSky client is configured.",
   "icon": "ph-airplane-takeoff",
   "category": "transport",
   "supports": {

@@ -8,8 +8,8 @@
 // The time cell (one column, the best known time: actual, else estimate,
 // else schedule):
 //   * on schedule -> plain time;
-//   * later than scheduled -> light warning background;
-//   * earlier than scheduled -> light live background;
+//   * more than 30 min later than scheduled -> light warning background;
+//   * anything else (on time, slightly late, early) -> plain time;
 //   * cancelled / diverted -> a short alert label.
 // server.py already formats times in the airport's local zone and trims
 // the list to the current window; here we only lay out, and drop rows
@@ -31,7 +31,7 @@ function timeCell(f, t) {
     return `<span class="ab-alert" style="background:var(--accent-1)">${escapeHtml(label)}</span>`;
   }
   const delay = f.changed ? Number(f.delay_min) : 0;
-  const cls = delay > 0 ? "is-late" : delay < 0 ? "is-early" : "";
+  const cls = delay > 30 ? "is-late" : "";
   return `<span class="ab-timebox ${cls}">${escapeHtml(f.time)}${nextDay}</span>`;
 }
 
@@ -112,6 +112,8 @@ const STYLE = `
     gap: var(--space-1);
     flex: 0 0 auto;
     color: var(--text-secondary);
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border, var(--text-muted));
   }
   .ab-head .ph-bold { font-size: 1.2em; }
   .ab-list {
@@ -170,7 +172,6 @@ const STYLE = `
     border-radius: var(--radius-0);
   }
   .ab-timebox.is-late { background: color-mix(in srgb, var(--accent-2) 25%, transparent); }
-  .ab-timebox.is-early { background: color-mix(in srgb, var(--accent-4) 25%, transparent); }
   .ab-alert {
     display: inline-block;
     padding: .05em .45em;
@@ -265,7 +266,9 @@ export default async function render(shadow, ctx) {
 
   shadow.innerHTML = `
     ${css}
-    <style>${STYLE}</style>
+    <style>${STYLE}
+      .w-title { padding-bottom: var(--space-1); border-bottom: 1px solid var(--border, var(--text-muted)); margin-bottom: var(--space-2); }
+    </style>
     <div class="w" data-widget="airport_board">
       <div class="w-title">
         <i class="ph-bold ph-airplane-tilt" style="color:var(--accent-4)"></i>

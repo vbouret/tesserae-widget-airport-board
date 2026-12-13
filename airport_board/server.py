@@ -45,7 +45,7 @@ from zoneinfo import ZoneInfo
 
 USER_AGENT = "tesserae/0.1 (+airport_board)"
 HTTP_TIMEOUT_S = 15
-CACHE_TTL_S = 5 * 60  # the YUL board itself refreshes every few minutes
+CACHE_TTL_S = 60  # the YUL board itself refreshes every few minutes
 # A board this old is still shown (flagged stale) when a refresh fails,
 # past it the cell shows the error instead of hours-old flights.
 STALE_MAX_S = 3 * 3600
@@ -328,9 +328,30 @@ def _fmt_time(dt: datetime, fmt: str) -> str:
     return f"{dt.hour:02d}:{dt.minute:02d}"
 
 
-def _select(flights: list[dict[str, Any]], now: datetime, recent: timedelta, rows: int) -> list[dict[str, Any]]:
+def _is_past(f: dict[str, Any], now: datetime) -> bool:
+    """Already gone (departed / landed, or a cancellation whose slot has passed)."""
+    if f["status"] in ("departed", "arrived"):
+        return True
+    return f["status"] == "cancelled" and datetime.fromisoformat(f["sched"]) < now
+
+
+def _select(
+    flights: list[dict[str, Any]],
+    now: datetime,
+    recent: timedelta,
+    rows: int,
+    max_past: int | None = None,
+) -> list[dict[str, Any]]:
+    """The board's rows, soonest first. At most ``max_past`` already-gone
+    flights (the most recent ones) are kept, so a long "keep departed /
+    landed" window never crowds out the upcoming flights."""
+    key = lambda f: (f["time"], f["sched"], f["flight"])  # noqa: E731
     current = [f for f in flights if _in_window(f, now, recent)]
-    current.sort(key=lambda f: (f["time"], f["sched"], f["flight"]))
+    current.sort(key=key)
+    if max_past is not None:
+        past = [f for f in current if _is_past(f, now)]
+        drop = {id(f) for f in past[: max(len(past) - max_past, 0)]}
+        current = [f for f in current if id(f) not in drop]
     return [dict(f) for f in current[:rows]]
 
 
@@ -869,7 +890,11 @@ def fetch(
     lang = "fr" if str(options.get("language") or "en").lower().startswith("fr") else "en"
     # The large display always shows the next 10 flights; the client trims
     # smaller cells down to max_rows, so send at least LARGE_ROWS.
-    rows = max(_int_opt(options.get("max_rows"), DEFAULT_MAX_ROWS, 1, 30), LARGE_ROWS)
+    max_rows = _int_opt(options.get("max_rows"), DEFAULT_MAX_ROWS, 1, 30)
+    rows = max(max_rows, LARGE_ROWS)
+    # At least half of the rows shown (the large display shows LARGE_ROWS,
+    # smaller cells show max_rows) must be upcoming flights.
+    max_past = min(max_rows, LARGE_ROWS) // 2
     recent = timedelta(minutes=_int_opt(options.get("recent_minutes"), DEFAULT_RECENT_MIN, 0, 240))
     fmt = "12h" if str(options.get("time_format")) == "12h" else "24h"
 
@@ -905,8 +930,8 @@ def fetch(
     now = datetime.now(tz).replace(tzinfo=None, second=0, microsecond=0)
     updated = datetime.now(tz) - timedelta(seconds=age or 0)
     shown = {
-        "departures": _select(boards.get("departures") or [], now, recent, rows),
-        "arrivals": _select(boards.get("arrivals") or [], now, recent, rows),
+        "departures": _select(boards.get("departures") or [], now, recent, rows, max_past),
+        "arrivals": _select(boards.get("arrivals") or [], now, recent, rows, max_past),
     }
     opensky = _ac_annotate(feeder, settings, data_dir, shown, now)
     out = {
